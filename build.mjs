@@ -22,6 +22,7 @@ const urls = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(u =>
 // Даты из уже опубликованного фида: сразу после публикации во Framer страницы
 // какое-то время отдаются без JSON-LD с datePublished.
 const prev = new Map([...(await get(SELF)).matchAll(/<link>([^<]+)<\/link>\s*<guid[^>]*>[^<]*<\/guid>\s*<pubDate>([^<]+)<\/pubDate>/g)].map(m => [m[1], m[2]]));
+const EN_FROM = new Date('2026-12-08'); // решение Макса 08.12.2026
 const items = [];
 for (const url of urls) {
   let h = '', date, title;
@@ -33,6 +34,9 @@ for (const url of urls) {
     if (i < 3) await sleep(10000);
   }
   if (!date && prev.has(url)) { date = prev.get(url); console.log(`дата из прошлого фида: ${url}`); }
+  // Английские статьи: в ленту (и автопостинг LinkedIn) идут только новые, с EN_FROM.
+  // Переводы старых статей опубликованы с датой оригинала. Без даты – ждём следующей сборки.
+  if (url.includes('/en/blog/') && (!date || new Date(date) < EN_FROM)) { console.log(`EN, не в ленту: ${url}`); continue; }
   if (!date && title) { date = new Date().toISOString().slice(0, 10); console.log(`дата не найдена, ставлю сегодня: ${url}`); }
   if (!title) { console.log(`пропущено (нет заголовка): ${url}`); continue; }
   items.push({ url, title, date: new Date(date), desc: meta(h, 'og:description'), image: meta(h, 'og:image').split('?')[0] });
